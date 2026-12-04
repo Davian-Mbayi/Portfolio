@@ -1,46 +1,92 @@
 /**
- * PORTFOLIO DAVIAN MBAYI — INTERACTIVE CLIENT SCRIPT
- * Handles navigation, project filtering, modal dialogs, copy toast,
- * live interactive grade calculator, and scroll animations.
+ * PORTFOLIO DAVIAN MBAYI — SCRIPT CLIENT
+ * Thème clair/sombre, navigation, filtre des projets, copie de l'email,
+ * calculateur de moyenne (fenêtre modale) et formulaire de contact.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // --- 1. SCROLL PROGRESS BAR ---
-  const progressBar = document.getElementById('scrollProgressBar');
-  window.addEventListener('scroll', () => {
-    const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-    if (totalHeight > 0) {
-      const progress = (window.scrollY / totalHeight) * 100;
-      if (progressBar) progressBar.style.width = `${progress}%`;
-    }
-  }, { passive: true });
+  const root = document.documentElement;
 
-  // --- 2. NAVBAR SCROLLED STATE & SCROLLSPY ---
+  // --- 1. THÈME CLAIR / SOMBRE ---
+  // Le thème initial est posé par le petit script du <head> (réglage système
+  // ou dernier choix mémorisé). Ici, on gère le bouton et le suivi du système.
+  const themeToggle = document.getElementById('themeToggle');
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  const THEME_COLORS = { dark: '#080b12', light: '#f5f6f8' };
+
+  function readStoredTheme() {
+    try {
+      return localStorage.getItem('theme');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    if (metaThemeColor) metaThemeColor.setAttribute('content', THEME_COLORS[theme]);
+    if (themeToggle) {
+      const label = theme === 'dark' ? 'Activer le thème clair' : 'Activer le thème sombre';
+      themeToggle.setAttribute('aria-label', label);
+      themeToggle.setAttribute('title', label);
+    }
+  }
+
+  applyTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      try {
+        localStorage.setItem('theme', next);
+      } catch (e) {
+        // Stockage indisponible (navigation privée) : le choix vaut pour cette visite.
+      }
+    });
+  }
+
+  // Tant que le visiteur n'a rien choisi, on suit le réglage du système.
+  const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+  const onSystemChange = (e) => {
+    if (!readStoredTheme()) applyTheme(e.matches ? 'light' : 'dark');
+  };
+  if (systemLight.addEventListener) {
+    systemLight.addEventListener('change', onSystemChange);
+  } else if (systemLight.addListener) {
+    systemLight.addListener(onSystemChange);
+  }
+
+  // --- 2. BARRE DE PROGRESSION ---
+  const progressBar = document.getElementById('scrollProgressBar');
+  const updateProgress = () => {
+    const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (progressBar && totalHeight > 0) {
+      progressBar.style.width = `${(window.scrollY / totalHeight) * 100}%`;
+    }
+  };
+
+  // --- 3. NAVBAR & LIEN ACTIF ---
   const navbar = document.querySelector('.navbar');
   const sections = document.querySelectorAll('section[id]');
   const navLinks = document.querySelectorAll('.nav-link');
   const mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
 
   const onScroll = () => {
-    // Navbar glass effect increase on scroll
-    if (window.scrollY > 40) {
-      navbar?.classList.add('scrolled');
-    } else {
-      navbar?.classList.remove('scrolled');
-    }
+    updateProgress();
+    navbar?.classList.toggle('scrolled', window.scrollY > 24);
 
-    // ScrollSpy: highlight active link
     const scrollPosition = window.scrollY + 140;
-    sections.forEach(section => {
+    sections.forEach((section) => {
       const top = section.offsetTop;
       const height = section.offsetHeight;
       const id = section.getAttribute('id');
 
       if (scrollPosition >= top && scrollPosition < top + height) {
-        navLinks.forEach(link => {
+        navLinks.forEach((link) => {
           link.classList.toggle('active', link.getAttribute('href') === `#${id}`);
         });
-        mobileNavLinks.forEach(link => {
+        mobileNavLinks.forEach((link) => {
           link.classList.toggle('active', link.getAttribute('href') === `#${id}`);
         });
       }
@@ -50,37 +96,35 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // --- 3. MOBILE HAMBURGER MENU ---
+  // --- 4. MENU MOBILE ---
   const burgerBtn = document.getElementById('burgerBtn');
   const mobileNav = document.getElementById('mobileNav');
 
+  const setMobileNav = (open) => {
+    if (!burgerBtn || !mobileNav) return;
+    burgerBtn.classList.toggle('open', open);
+    mobileNav.classList.toggle('open', open);
+    burgerBtn.setAttribute('aria-expanded', open.toString());
+    burgerBtn.setAttribute('aria-label', open ? 'Fermer le menu mobile' : 'Ouvrir le menu mobile');
+  };
+
   if (burgerBtn && mobileNav) {
     burgerBtn.addEventListener('click', () => {
-      const isOpen = burgerBtn.classList.toggle('open');
-      mobileNav.classList.toggle('open', isOpen);
-      burgerBtn.setAttribute('aria-expanded', isOpen.toString());
+      setMobileNav(!burgerBtn.classList.contains('open'));
     });
 
-    // Close mobile nav when clicking a link
-    mobileNavLinks.forEach(link => {
-      link.addEventListener('click', () => {
-        burgerBtn.classList.remove('open');
-        mobileNav.classList.remove('open');
-        burgerBtn.setAttribute('aria-expanded', 'false');
-      });
+    mobileNav.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => setMobileNav(false));
     });
 
-    // Close when clicking outside
     document.addEventListener('click', (e) => {
       if (!navbar.contains(e.target) && !mobileNav.contains(e.target)) {
-        burgerBtn.classList.remove('open');
-        mobileNav.classList.remove('open');
-        burgerBtn.setAttribute('aria-expanded', 'false');
+        setMobileNav(false);
       }
     });
   }
 
-  // --- 4. BACK TO TOP BUTTON ---
+  // --- 5. RETOUR EN HAUT ---
   const backToTopBtn = document.getElementById('backToTopBtn');
   if (backToTopBtn) {
     backToTopBtn.addEventListener('click', () => {
@@ -88,20 +132,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- 5. PROJECTS FILTER SYSTEM ---
+  // --- 6. FILTRE DES PROJETS ---
   const filterButtons = document.querySelectorAll('.filter-btn');
   const projectCards = document.querySelectorAll('.project-card');
 
-  filterButtons.forEach(btn => {
+  filterButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      filterButtons.forEach(b => b.classList.remove('active'));
+      filterButtons.forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
 
       const filterValue = btn.getAttribute('data-filter');
 
-      projectCards.forEach(card => {
-        const category = card.getAttribute('data-category') || '';
-        if (filterValue === 'all' || category.includes(filterValue)) {
+      projectCards.forEach((card) => {
+        const categories = (card.getAttribute('data-category') || '').split(' ');
+        if (filterValue === 'all' || categories.includes(filterValue)) {
           card.style.display = 'flex';
           setTimeout(() => {
             card.style.opacity = '1';
@@ -109,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }, 20);
         } else {
           card.style.opacity = '0';
-          card.style.transform = 'translateY(15px)';
+          card.style.transform = 'translateY(12px)';
           setTimeout(() => {
             card.style.display = 'none';
           }, 250);
@@ -118,16 +166,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // --- 6. COPY EMAIL & TOAST NOTIFICATION ---
+  // --- 7. COPIE DE L'EMAIL & NOTIFICATION ---
   const copyEmailBtn = document.getElementById('copyEmailBtn');
   const toastNotice = document.getElementById('toastNotice');
   const toastMessage = document.getElementById('toastMessage');
+  let toastTimer;
 
   function showToast(message = 'Email copié dans le presse-papier !') {
     if (!toastNotice) return;
     if (toastMessage) toastMessage.textContent = message;
     toastNotice.classList.add('show');
-    setTimeout(() => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
       toastNotice.classList.remove('show');
     }, 3200);
   }
@@ -137,40 +187,43 @@ document.addEventListener('DOMContentLoaded', () => {
       const email = 'davianmbayi20@gmail.com';
       try {
         await navigator.clipboard.writeText(email);
-        showToast('✓ Email copié : ' + email);
       } catch (err) {
-        // Fallback
+        // Solution de repli pour les navigateurs sans API presse-papier
         const textarea = document.createElement('textarea');
         textarea.value = email;
         document.body.appendChild(textarea);
         textarea.select();
         document.execCommand('copy');
         document.body.removeChild(textarea);
-        showToast('✓ Email copié : ' + email);
       }
+      showToast('Email copié : ' + email);
     });
   }
 
-  // --- 7. MODAL CONTROLS ---
+  // --- 8. FENÊTRE MODALE ---
   const calcModal = document.getElementById('calcModal');
   const openCalcBtns = document.querySelectorAll('.open-calc-btn');
   const closeCalcBtn = document.getElementById('closeCalcBtn');
+  let lastFocused = null;
 
   function openModal(modal) {
-    if (modal) {
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
+    if (!modal) return;
+    lastFocused = document.activeElement;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => document.getElementById('calcInputNote')?.focus(), 50);
   }
 
   function closeModal(modal) {
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
+    if (!modal) return;
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    lastFocused?.focus();
   }
 
-  openCalcBtns.forEach(btn => {
+  openCalcBtns.forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       openModal(calcModal);
@@ -185,12 +238,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && calcModal?.classList.contains('active')) {
-      closeModal(calcModal);
+    if (e.key === 'Escape') {
+      if (calcModal?.classList.contains('active')) closeModal(calcModal);
+      setMobileNav(false);
     }
   });
 
-  // --- 8. LIVE GRADE CALCULATOR (INSIDE MODAL) ---
+  // --- 9. CALCULATEUR DE MOYENNE ---
   let calcNotes = [
     { id: 1, valeur: 16, coef: 2 },
     { id: 2, valeur: 18, coef: 3 },
@@ -206,35 +260,40 @@ document.addEventListener('DOMContentLoaded', () => {
   const calcClearBtn = document.getElementById('calcClearBtn');
   const calcResultEl = document.getElementById('calcResult');
 
+  function resetResult() {
+    if (!calcResultEl) return;
+    calcResultEl.textContent = 'Moyenne : --/20';
+    calcResultEl.classList.remove('is-pass', 'is-fail');
+  }
+
   function renderCalcNotes() {
     if (!notesListEl) return;
     notesListEl.innerHTML = '';
 
     if (calcNotes.length === 0) {
-      notesListEl.innerHTML = '<li style="text-align:center; color:#94a3b8; font-size:0.85rem; padding:0.5rem;">Aucune note enregistrée.</li>';
+      notesListEl.innerHTML = '<li class="calc-empty">Aucune note enregistrée.</li>';
       return;
     }
 
-    calcNotes.forEach(item => {
+    calcNotes.forEach((item) => {
       const li = document.createElement('li');
       li.className = 'calc-note-item';
       li.innerHTML = `
-        <span>Note: <strong>${item.valeur}/20</strong> (Coefficient: ${item.coef})</span>
-        <button class="calc-note-delete" title="Supprimer" data-id="${item.id}">✕</button>
+        <span>Note : <strong>${item.valeur}/20</strong> (coefficient ${item.coef})</span>
+        <button class="calc-note-delete" type="button" title="Supprimer" aria-label="Supprimer la note ${item.valeur}/20" data-id="${item.id}">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
       `;
       notesListEl.appendChild(li);
     });
 
-    // Attach delete listeners
-    document.querySelectorAll('.calc-note-delete').forEach(btn => {
+    notesListEl.querySelectorAll('.calc-note-delete').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        const id = parseInt(e.target.getAttribute('data-id'), 10);
-        calcNotes = calcNotes.filter(n => n.id !== id);
+        // currentTarget : le bouton lui-même, même si le clic tombe sur l'icône
+        const id = parseInt(e.currentTarget.getAttribute('data-id'), 10);
+        calcNotes = calcNotes.filter((n) => n.id !== id);
         renderCalcNotes();
-        if (calcResultEl) {
-          calcResultEl.textContent = 'Moyenne : --/20';
-          calcResultEl.style.color = 'var(--accent-cyan)';
-        }
+        resetResult();
       });
     });
   }
@@ -262,45 +321,45 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCalcNotes();
   }
 
-  function computeMoyenne() {
+  function computeMoyenne(silent = false) {
     if (!calcResultEl) return;
     if (calcNotes.length === 0) {
-      alert('Veuillez d\'abord ajouter des notes.');
+      if (!silent) alert('Veuillez d\'abord ajouter des notes.');
       return;
     }
 
     let sum = 0;
     let totalCoef = 0;
-    calcNotes.forEach(n => {
+    calcNotes.forEach((n) => {
       sum += n.valeur * n.coef;
       totalCoef += n.coef;
     });
 
-    const avg = (sum / totalCoef).toFixed(2);
-    calcResultEl.textContent = `Moyenne : ${avg} / 20`;
-    calcResultEl.style.color = (avg >= 10) ? '#34d399' : '#f87171';
+    const avg = sum / totalCoef;
+    calcResultEl.textContent = `Moyenne : ${avg.toFixed(2)} / 20`;
+    calcResultEl.classList.toggle('is-pass', avg >= 10);
+    calcResultEl.classList.toggle('is-fail', avg < 10);
   }
 
   function clearAllNotes() {
     calcNotes = [];
     renderCalcNotes();
-    if (calcResultEl) {
-      calcResultEl.textContent = 'Moyenne : --/20';
-      calcResultEl.style.color = 'var(--accent-cyan)';
-    }
+    resetResult();
   }
 
   if (addNoteBtn) addNoteBtn.addEventListener('click', addNote);
-  if (inputNote) inputNote.addEventListener('keypress', (e) => { if (e.key === 'Enter') addNote(); });
-  if (inputCoef) inputCoef.addEventListener('keypress', (e) => { if (e.key === 'Enter') addNote(); });
-  if (calcComputeBtn) calcComputeBtn.addEventListener('click', computeMoyenne);
+  [inputNote, inputCoef].forEach((input) => {
+    input?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addNote();
+    });
+  });
+  if (calcComputeBtn) calcComputeBtn.addEventListener('click', () => computeMoyenne());
   if (calcClearBtn) calcClearBtn.addEventListener('click', clearAllNotes);
 
-  // Initialize list inside modal
   renderCalcNotes();
-  computeMoyenne();
+  computeMoyenne(true);
 
-  // --- 9. CONTACT FORM HANDLER ---
+  // --- 10. FORMULAIRE DE CONTACT (ouvre la messagerie du visiteur) ---
   const contactForm = document.getElementById('contactForm');
   if (contactForm) {
     contactForm.addEventListener('submit', (e) => {
@@ -315,30 +374,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Generate mailto link
-      const mailtoUrl = `mailto:davianmbayi20@gmail.com?subject=${encodeURIComponent('[Portfolio] ' + (subject || 'Prise de contact') + ' - ' + name)}&body=${encodeURIComponent('Nom: ' + name + '\nEmail: ' + email + '\n\nMessage:\n' + message)}`;
-      window.location.href = mailtoUrl;
+      const mailSubject = '[Portfolio] ' + (subject || 'Prise de contact') + ' - ' + name;
+      const mailBody = 'Nom: ' + name + '\nEmail: ' + email + '\n\nMessage:\n' + message;
+      window.location.href = `mailto:davianmbayi20@gmail.com?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
 
       showToast('Ouverture de votre client mail...');
       contactForm.reset();
     });
-  }
-
-  // --- 10. REVEAL ANIMATIONS ON SCROLL ---
-  const revealElements = document.querySelectorAll('.reveal-item');
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-
-    revealElements.forEach(el => observer.observe(el));
-  } else {
-    // Fallback if IntersectionObserver is not supported
-    revealElements.forEach(el => el.classList.add('visible'));
   }
 });
